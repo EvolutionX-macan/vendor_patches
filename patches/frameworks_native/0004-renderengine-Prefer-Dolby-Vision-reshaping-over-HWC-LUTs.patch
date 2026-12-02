@@ -1,0 +1,71 @@
+From e1918951a88691fa028549524dab79e3c52c64ed Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Wed, 2 Dec 2026 18:11:12 +0900
+Subject: [PATCH] renderengine: Prefer Dolby Vision reshaping over HWC LUTs
+
+The COS 17 display HAL hands out its Dolby Vision 3D LUT for layers in
+client composition. RenderEngine skipped the vendor reshaping for
+layers with a LUT and applied the HAL LUT instead, which turned Dolby
+Vision video black whenever the volume panel, QS or recents forced GPU
+composition.
+
+Try the reshaping first and fall back to the HAL LUT only for layers
+that carry no Dolby Vision metadata, as stock does.
+
+Assisted-by: LLM
+
+diff --git a/libs/renderengine/skia/SkiaRenderEngine.cpp b/libs/renderengine/skia/SkiaRenderEngine.cpp
+index d0d74faa1c03456ea744ffd08f1b11f2c3d762ac..de2657d902f5cb02884963c9cdcb462d07886257 100644
+--- a/libs/renderengine/skia/SkiaRenderEngine.cpp
++++ b/libs/renderengine/skia/SkiaRenderEngine.cpp
+@@ -658,11 +658,27 @@ sk_sp<SkShader> SkiaRenderEngine::createRuntimeEffectShader(
+         }
+     }
+ 
++    // Dolby Vision frames need the vendor reshaping, which replaces the linear effect.
++    const auto createDolbyVisionShader = [&]() {
++        return DolbyVisionShader::getInstance().create(shader, parameters.layer, parameters.display,
++                                                       graphicBuffer, parameters.outputDataSpace,
++                                                       parameters.layerDimmingRatio, isVulkan(),
++                                                       parameters.colorSpaceOptions);
++    };
++
+     bool usedAgtm = false;
++    bool usedDolbyVision = false;
+     if (graphicBuffer) {
+         if (parameters.layer.luts) {
+-            shader = mLutShader.lutShader(shader, parameters.layer.luts,
+-                                          parameters.layer.sourceDataspace);
++            // HWC may hand out a LUT for Dolby Vision layers in client composition (COS 17).
++            // Prefer the vendor reshaping over it, as stock does.
++            if (auto dolbyShader = createDolbyVisionShader()) {
++                shader = std::move(dolbyShader);
++                usedDolbyVision = true;
++            } else {
++                shader = mLutShader.lutShader(shader, parameters.layer.luts,
++                                              parameters.layer.sourceDataspace);
++            }
+         } else if (parameters.agtm) {
+             SFTRACE_NAME("AGTM");
+             skhdr::Metadata metadata = skhdr::Metadata::MakeEmpty();
+@@ -673,19 +689,7 @@ sk_sp<SkShader> SkiaRenderEngine::createRuntimeEffectShader(
+                     metadata.makeToneMapColorFilter(std::log2(parameters.display.targetHdrSdrRatio),
+                                                     inputCS.get()));
+             usedAgtm = true;
+-        }
+-    }
+-
+-    // Dolby Vision frames need the vendor reshaping, which replaces the linear effect.
+-    bool usedDolbyVision = false;
+-    if (graphicBuffer && !usedAgtm && !parameters.layer.luts) {
+-        if (auto dolbyShader = DolbyVisionShader::getInstance().create(shader, parameters.layer,
+-                                                                       parameters.display,
+-                                                                       graphicBuffer,
+-                                                                       parameters.outputDataSpace,
+-                                                                       parameters.layerDimmingRatio,
+-                                                                       isVulkan(),
+-                                                                       parameters.colorSpaceOptions)) {
++        } else if (auto dolbyShader = createDolbyVisionShader()) {
+             shader = std::move(dolbyShader);
+             usedDolbyVision = true;
+         }
