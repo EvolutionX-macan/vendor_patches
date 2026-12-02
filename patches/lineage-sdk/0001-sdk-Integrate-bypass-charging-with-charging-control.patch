@@ -1,4 +1,4 @@
-From d51c2189da126b6f886b684a3a8face37c2aa778 Mon Sep 17 00:00:00 2001
+From e73fad585cc9d3f4cb2348edf97bab5a2eaf3b7d Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Fri, 7 Aug 2026 21:20:02 +0200
 Subject: [PATCH] sdk: Integrate bypass charging with charging control
@@ -82,21 +82,23 @@ index 4c544506de5931ef321053db0892197948900248..4343c830c4baca6d9c123063069f3140
          String id = CHARGING_CONTROL_CHANNEL_ID;
          NotificationChannel channel = mNotificationManager.getNotificationChannel(id);
 diff --git a/lineage/res/res/values/strings.xml b/lineage/res/res/values/strings.xml
-index f1f56e76657db7107f57fba3c96ddd7fbcb3c6f0..181012f5c2473210800a7cf314e522b3b300ecc3 100644
+index 7609982ed8f2b1f7293c9f0cdc8cdfeb228d74c0..b1796d29af2fd9b53d415ac74531f010b46aca75 100644
 --- a/lineage/res/res/values/strings.xml
 +++ b/lineage/res/res/values/strings.xml
-@@ -130,4 +130,6 @@
+@@ -130,6 +130,8 @@
      <string name="charging_control_notification_content_limit_reached">Battery is charged to %1$d%%</string>
      <string name="charging_control_notification_content_target">Battery will be fully charged at %1$s</string>
      <string name="charging_control_notification_content_target_reached">Battery is charged</string>
 +    <string name="bypass_charging_notification_title">Bypass charging active</string>
 +    <string name="bypass_charging_notification_content">Battery charging is paused at %1$d%%</string>
- </resources>
+ 
+     <!-- Android TV remote shortcut keys: names of the keys as printed on the remote, shown in settings as e.g. "TV button" -->
+     <!-- Name of the remote key that opens live TV [CHAR LIMIT=20] -->
 diff --git a/lineage/res/res/values/symbols.xml b/lineage/res/res/values/symbols.xml
-index 978c3679980fa702907c8a9db12db2505bf2fef0..302b4c886a7ce1322a921c4165a258ce5d4f3f6c 100644
+index 4c4ab9857256a563f8a9b5d1d114a2f6b5308028..f5dd8dced4f3adfd5990051d9e7051c564633fac 100644
 --- a/lineage/res/res/values/symbols.xml
 +++ b/lineage/res/res/values/symbols.xml
-@@ -202,6 +202,8 @@
+@@ -203,6 +203,8 @@
      <java-symbol type="string" name="charging_control_notification_content_limit_reached" />
      <java-symbol type="string" name="charging_control_notification_content_target" />
      <java-symbol type="string" name="charging_control_notification_content_target_reached" />
@@ -106,10 +108,10 @@ index 978c3679980fa702907c8a9db12db2505bf2fef0..302b4c886a7ce1322a921c4165a258ce
      <!-- Lockscreen rotation default -->
      <java-symbol type="bool" name="config_lockScreenRotationEnabledByDefault" />
 diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
-index 5779cb4bd7dd6312db60176114d862036ecf8331..5c42e1fec7f8f1de1565e070f807bab077ee306d 100644
+index c299d3ced88102c8301f22358d9e99fe374e267d..d079fcb8b23e5afbe934583e270368444f91a66a 100644
 --- a/sdk/src/java/lineageos/providers/LineageSettings.java
 +++ b/sdk/src/java/lineageos/providers/LineageSettings.java
-@@ -1433,7 +1433,7 @@ public final class LineageSettings {
+@@ -1520,7 +1520,7 @@ public final class LineageSettings {
  
          /** @hide */
          public static final Validator CHARGING_CONTROL_LIMIT_VALIDATOR =

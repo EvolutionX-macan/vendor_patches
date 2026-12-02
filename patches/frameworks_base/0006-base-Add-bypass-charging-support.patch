@@ -1,4 +1,4 @@
-From e38ae5c5d1eaeede188de97d02d25ab9f354fd82 Mon Sep 17 00:00:00 2001
+From a41f1aeb58809f5a068fefc3b9d46fae03cb7c72 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 22 Nov 2026 16:50:45 +0900
 Subject: [PATCH] base: Add bypass charging support
@@ -152,7 +152,7 @@ index 2482f69895d306fda4244591c52e8cd2824d26bb..3c7507473f6aa2e59a5125c1abf38e74
      <string name="quick_settings_powershare_off_low_battery_label">Wireless PowerShare off\nBattery too low</string>
      <string name="quick_settings_powershare_enabled_label">Wireless PowerShare is enabled</string>
 diff --git a/packages/SystemUI/res/values/config.xml b/packages/SystemUI/res/values/config.xml
-index 20b605cf0735501fe2d11a1c9f97ccd16d630278..57c123b2cd4c2edb9e9da704500a50e735cf6a9f 100644
+index 0d1116b34a34b67e269a396cb0e1c90cf0815bea..70c7d28b482d4fb6963683428dc659485259490d 100644
 --- a/packages/SystemUI/res/values/config.xml
 +++ b/packages/SystemUI/res/values/config.xml
 @@ -107,7 +107,7 @@
@@ -261,10 +261,10 @@ index fdced0ad0c840536dc66e45d295c30152983c6f2..ce854530f3df6f76b3672487a252b8a0
          fun isDarkMode(config: Configuration): Boolean =
              (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 diff --git a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt
-index 807dc4417636abbcb5c6fee2f622dfaf9406b3d8..321a4bdd70f6444f29328d45e2a69be6bfa800d0 100644
+index 181af420033f71b9473dcd7371f3959abee72cd3..3b51cff8a8d43426b2ba31701d281e06e1daf309 100644
 --- a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt
 +++ b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt
-@@ -133,6 +133,7 @@ class AxPlatformFeatureMapper @Inject constructor(
+@@ -134,6 +134,7 @@ class AxPlatformFeatureMapper @Inject constructor(
              AxPlatformClient.FEATURE_DREAM to R.string.start_dreams,
              AxPlatformClient.FEATURE_READING_MODE to R.string.quick_settings_reading_mode,
              AxPlatformClient.FEATURE_POWER_SHARE to R.string.quick_settings_powershare_label,
@@ -273,10 +273,10 @@ index 807dc4417636abbcb5c6fee2f622dfaf9406b3d8..321a4bdd70f6444f29328d45e2a69be6
              AxPlatformClient.FEATURE_VPN to R.string.quick_settings_vpn_label,
              AxPlatformClient.FEATURE_CAST to R.string.quick_settings_cast_title,
 diff --git a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
-index 37396c011efae062c92835eeb41920edd2d9bcaf..d3a128e0644a26b8dc5cfe85c1636af74c5703c3 100644
+index 9ceb5e034cc59d5eb1d13c81e9353db378dfeb3d..f8bef7f44e6c99629fdab2399f0bec1717db6c02 100644
 --- a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
 +++ b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
-@@ -193,6 +193,10 @@ class AxPlatformObservers @Inject constructor(
+@@ -217,6 +217,10 @@ class AxPlatformObservers @Inject constructor(
              Settings.Global.HEADS_UP_NOTIFICATIONS_ENABLED,
              AxPlatformClient.FEATURE_HEADS_UP
          )
@@ -1095,14 +1095,15 @@ index adcb0998d19428c0ea8a7e4e8e9f181bbcf9ed02..612e795b8622bdcdb2831e8eb74c8262
                  Defend ->
                      ColorProfile(
 diff --git a/services/core/java/com/android/server/wm/GameSpaceService.java b/services/core/java/com/android/server/wm/GameSpaceService.java
-index 2847bdd9c8a09aab87275aed123649379c51473f..891b04e60bc2aa41281053a4e4c34411aa7642ff 100644
+index 1edebf0b813d136cf0b51c2f0798826218319258..fe0582f4ed639276a10cd4c08fb2cb6eca9fc670 100644
 --- a/services/core/java/com/android/server/wm/GameSpaceService.java
 +++ b/services/core/java/com/android/server/wm/GameSpaceService.java
-@@ -17,13 +17,17 @@ package com.android.server.wm;
+@@ -17,14 +17,18 @@ package com.android.server.wm;
  
  import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
  
 +import android.Manifest;
+ import android.app.ActivityManager;
  import android.content.ComponentName;
  import android.content.Context;
  import android.content.Intent;
@@ -1116,7 +1117,7 @@ index 2847bdd9c8a09aab87275aed123649379c51473f..891b04e60bc2aa41281053a4e4c34411
  import com.android.server.LocalServices;
  import com.android.server.ServiceThread;
  import com.android.server.SystemService;
-@@ -55,8 +59,47 @@ public final class GameSpaceService extends SystemService {
+@@ -68,8 +72,47 @@ public final class GameSpaceService extends SystemService {
      @Override
      public void onStart() {
          publishLocalService(GameSpaceService.class, this);
@@ -1164,16 +1165,16 @@ index 2847bdd9c8a09aab87275aed123649379c51473f..891b04e60bc2aa41281053a4e4c34411
      @Override
      public void onBootPhase(int phase) {
          if (phase == PHASE_ACTIVITY_MANAGER_READY) {
-@@ -118,6 +161,7 @@ public final class GameSpaceService extends SystemService {
+@@ -157,6 +200,7 @@ public final class GameSpaceService extends SystemService {
              return;
          }
          mStarted = true;
 +        mGameStateDispatcher.onStart();
+         mThreeFingerController.start();
          mGamePackageHandler.registerPackageReceiver();
          mGameListManager.registerGameListObserver(mHandler);
-         mGameListManager.addListener(() -> mHandler.post(() -> {
 diff --git a/services/core/java/com/android/server/wm/GameStateDispatcher.java b/services/core/java/com/android/server/wm/GameStateDispatcher.java
-index 967ceb0842799a123093636e62faa213795bcf09..db01638c4f76930166166d8627ed43768a055201 100644
+index 5108548730ee18771df3512d770f1807e73cb4fb..aafdbc1b07c49b141db2d4dcb4818a885b6efbfe 100644
 --- a/services/core/java/com/android/server/wm/GameStateDispatcher.java
 +++ b/services/core/java/com/android/server/wm/GameStateDispatcher.java
 @@ -17,10 +17,13 @@ package com.android.server.wm;
@@ -1268,7 +1269,7 @@ index 967ceb0842799a123093636e62faa213795bcf09..db01638c4f76930166166d8627ed4376
      }
  
      void boostGame(boolean enable) {
-@@ -111,42 +153,118 @@ class GameStateDispatcher {
+@@ -139,42 +181,118 @@ class GameStateDispatcher {
          }
      }
  
@@ -1410,7 +1411,7 @@ index 967ceb0842799a123093636e62faa213795bcf09..db01638c4f76930166166d8627ed4376
      }
  
      private int batteryLevel() {
-@@ -157,25 +275,37 @@ class GameStateDispatcher {
+@@ -185,25 +303,37 @@ class GameStateDispatcher {
          return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
      }
  
