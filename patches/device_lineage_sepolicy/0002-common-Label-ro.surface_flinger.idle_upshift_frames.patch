@@ -1,0 +1,26 @@
+From cd0eeca495a548b2c976e520f73b9976be96a106 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sun, 29 Nov 2026 19:53:56 +0900
+Subject: [PATCH] common: Label ro.surface_flinger.idle_upshift_frames
+
+Vendor build.prop can only set ro.surface_flinger.* properties that have
+a property_contexts entry. Label the SurfaceFlinger idle upshift hold
+property like the other SurfaceFlinger timer properties.
+
+Assisted-by: LLM
+Change-Id: I7766035a37776f32377e002d302c814c614bb3de
+---
+ common/private/property_contexts | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/common/private/property_contexts b/common/private/property_contexts
+index 1bc5cde..c627cae 100644
+--- a/common/private/property_contexts
++++ b/common/private/property_contexts
+@@ -92,3 +92,6 @@ ro.product.fingerprint u:object_r:build_prop:s0 exact string
+ 
+ # Play Integrity staging props read by bionic in DroidGuard
+ persist.sys.pif.                       u:object_r:pif_prop:s0
++
++# SurfaceFlinger idle upshift hold
++ro.surface_flinger.idle_upshift_frames  u:object_r:surfaceflinger_prop:s0 exact int
