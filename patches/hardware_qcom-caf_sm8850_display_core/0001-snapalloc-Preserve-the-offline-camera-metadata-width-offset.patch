@@ -1,0 +1,81 @@
+From daa33707f7756f5fe1052ac1edc597e87236fbcf Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Fri, 4 Dec 2026 22:47:57 +0900
+Subject: [PATCH] snapalloc: Preserve the offline camera metadata width offset
+
+Qualcomm's offline camera service shipped with OxygenOS (Chi_OfflineAIDLSession)
+reads the aligned pixel width of metadata BLOBs directly from byte offset 28
+(0x1c) in native_handle_t. Placing view and aligned_width_in_bytes at
+the start of SnapHandleProperties moved flags into that slot.
+
+The service interpreted the cached-buffer flag (0x200) as the width
+and copied only 512 bytes of a roughly 150 KB metadata payload.
+Offline RAW-to-YUV reprocessing then failed, and the camera app
+could save raw sensor data instead of a JPEG.
+
+Restore the original field order by moving view and
+aligned_width_in_bytes after custom_content_md_reserved_size.
+Append the batch-mode dynamic metadata fields and add compile-time
+assertions for the handle offsets.
+
+Assisted-by: LLM
+---
+ snapalloc/SnapHandleInternal.cpp | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
+
+diff --git a/snapalloc/SnapHandleInternal.cpp b/snapalloc/SnapHandleInternal.cpp
+index ac17009..c3a3d00 100644
+--- a/snapalloc/SnapHandleInternal.cpp
++++ b/snapalloc/SnapHandleInternal.cpp
+@@ -5,14 +5,14 @@
+ 
+ #include "SnapHandleInternal.h"
+ #include <array>
++#include <cstddef>
+ #include <fcntl.h>
+ 
+ namespace snapalloc {
+ 
+ struct SnapHandleInternal::SnapHandleProperties {
+-  uint32_t view;
++  // Qualcomm's offline camera reads the fd and width at handle offsets 12 and 28.
+   int flags;
+-  int aligned_width_in_bytes;
+   int aligned_width_in_pixels;
+   int aligned_height;
+   int unaligned_width;
+@@ -29,17 +29,19 @@ struct SnapHandleInternal::SnapHandleProperties {
+   uint64_t fb_id;
+   unsigned reserved_size;
+   unsigned custom_content_md_reserved_size;
+-  unsigned batch_mode_dyn_md_reserved_size;
++  uint32_t view;
++  int aligned_width_in_bytes;
+   uint64_t pixel_format_modifier;
+   uint64_t reserved_region_base;
+   uint64_t custom_content_md_region_base;
+-  uint64_t batch_mode_dyn_md_region_base;
+-  //static const int kNumFds = 2;
+   unsigned flush = false;
+   // Lock count to ensure nested lock/unlock situations are handled correctly
+   int lock_count = 0;
+ 
+   int ref_count = 0;
++
++  unsigned batch_mode_dyn_md_reserved_size;
++  uint64_t batch_mode_dyn_md_region_base;
+ };
+ 
+ #define DEFINE_FD_ACCESSOR(cls, type, var) \
+@@ -108,6 +110,11 @@ class SnapHandleData : public SnapHandleInternal {
+                      vendor_qti_hardware_display_common_BufferUsage usage,
+                      uint64_t pixel_format_modifier, unsigned layer_count, unsigned reserved_size,
+                      unsigned custom_content_md_size, unsigned batch_mode_dyn_md_size) {
++    static_assert(offsetof(SnapHandleProperties, aligned_width_in_pixels) == 4,
++                  "OxygenOS offline camera requires width at native-handle offset 28");
++    static_assert(offsetof(SnapHandleProperties, id) == 32);
++    static_assert(offsetof(SnapHandleProperties, base) == 56);
++    static_assert(offsetof(SnapHandleProperties, pixel_format_modifier) == 96);
+     prop.flags = flags;
+     prop.aligned_width_in_bytes = width_in_bytes;
+     prop.aligned_width_in_pixels = width_in_pixels;
