@@ -1,0 +1,37 @@
+From ff90c5349573316d68bb8c4836883b2ec55495f8 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sat, 12 Dec 2026 03:46:36 +0900
+Subject: [PATCH] hwui: Restore the canvas after drawing a reordered backdrop
+ filter
+
+EndReorderBarrierDrawable draws a Z-ordered child's backdrop filter by
+calling BackdropFilterDrawable::forceDraw() directly. forceDraw() applies
+the child's view properties (translation to its left/top, transforms)
+and clips to the canvas without restoring them, and the child's own
+forceDraw() then applies them again. The child was drawn offset by its
+own position and clipped to its backdrop outline.
+
+In-order children are not affected, since SkDrawable::draw() saves and
+restores around onDraw(). Save and restore around the reordered call too.
+
+Seen with the COUI blurred back button on OnePlus Gallery's "Effortless
+AI photo editing" pages: the arrow and its circle sat 56,21 px off,
+cropped by the blurred circle.
+
+Assisted-by: LLM
+
+diff --git a/libs/hwui/pipeline/skia/ReorderBarrierDrawables.cpp b/libs/hwui/pipeline/skia/ReorderBarrierDrawables.cpp
+index e1226b0a436baaf8a21bdc694effcbe672a2a74d..b3fa7b7579e11c5168459c46f1760fb2df66c507 100644
+--- a/libs/hwui/pipeline/skia/ReorderBarrierDrawables.cpp
++++ b/libs/hwui/pipeline/skia/ReorderBarrierDrawables.cpp
+@@ -148,6 +148,10 @@ void EndReorderBarrierDrawable::onDraw(SkCanvas* canvas) {
+ 
+         // Draw the associated backdrop filter first, if it exists
+         if (childNode->getBackdropFilterDrawable()) {
++            // forceDraw() applies the child's view properties and clips to the canvas, which
++            // childNode->forceDraw() applies again: restore them so the child is not drawn
++            // offset by its own position and clipped to its backdrop outline.
++            SkAutoCanvasRestore acr(canvas, true);
+             childNode->getBackdropFilterDrawable()->forceDraw(canvas);
+         }
+ 
