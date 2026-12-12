@@ -1,0 +1,25 @@
+From 957f8299fb2476dedbc4685f8dc61182117d8a53 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Sun, 13 Dec 2026 05:58:44 +0900
+Subject: [PATCH] hwui: Ignore double recycle of freed bitmaps
+
+OnePlus Gallery's photo editor recycles bitmaps whose pixels were
+already freed when it closes. freePixels() then dereferences the null
+Bitmap and crashes the app. Return early when the pixels are gone.
+
+Change-Id: I85dc4f454ee568078559db83d208194ce003ff92
+
+diff --git a/libs/hwui/jni/Bitmap.cpp b/libs/hwui/jni/Bitmap.cpp
+index e01c42fadf7f2c7075b16878cb6a81cb56d0eacc..959bfd3cce9c76d3539b8559dc73287d5e1825ea 100644
+--- a/libs/hwui/jni/Bitmap.cpp
++++ b/libs/hwui/jni/Bitmap.cpp
+@@ -61,6 +61,9 @@ public:
+         : mBitmap(bitmap) { }
+ 
+     void freePixels() {
++        if (!mBitmap) {
++            return;
++        }
+         mInfo = mBitmap->info();
+         mHasHardwareMipMap = mBitmap->hasHardwareMipMap();
+         mAllocationSize = mBitmap->getAllocationByteCount();
