@@ -1,10 +1,10 @@
-From 18e83ed7f6fc79bc53d7f496385cddaebc9020e3 Mon Sep 17 00:00:00 2001
+From 88732f65e2bbf36bdd045ae281ca617293e70f9b Mon Sep 17 00:00:00 2001
 From: Jonas Salo <salomannen1234@gmail.com>
 Date: Wed, 8 Jul 2026 17:40:13 +0200
 Subject: [PATCH] graphics: add Oplus blur RenderEffect hooks
 
-[EvoX: adapt to SkGradient/SkShaders::LinearGradient API and define
- kMaxHwuiBlurSigma locally for the new hooks only]
+[EvoX: adapt to SkGradient/SkShaders::LinearGradient API and reuse
+ the kMaxHwuiBlurSigma cap from upstream]
 
 Change-Id: Iecc9c3cd526417837fab7b2b4f92d091d73b63a7
 
@@ -85,16 +85,15 @@ index 579de07185f6b9cd1372ba10fb0e887929e20178..9802f5dea40308aafaf44a4f5619e804
              long bitmapHandle, float srcLeft, float srcTop, float srcRight, float srcBottom,
              float dstLeft, float dstTop, float dstRight, float dstBottom);
 diff --git a/libs/hwui/jni/RenderEffect.cpp b/libs/hwui/jni/RenderEffect.cpp
-index dcd3fa4932fcc738fd80b544aa8fb368b2c94a36..2441c177c688b146d92e85317d531c4b2743dd62 100644
+index 9469f7d2578b879357dda9ae0224104c684a5eaf..d9b6eb9f9c5168c27b927f0310b86db6857c8cee 100644
 --- a/libs/hwui/jni/RenderEffect.cpp
 +++ b/libs/hwui/jni/RenderEffect.cpp
-@@ -13,17 +13,54 @@
-  * See the License for the specific language governing permissions and
+@@ -14,13 +14,17 @@
   * limitations under the License.
   */
-+#include <algorithm>
+ #include <algorithm>
 +#include <cmath>
-+
+ 
  #include "Bitmap.h"
  #include "ColorFilter.h"
  #include "GraphicsJNI.h"
@@ -107,11 +106,10 @@ index dcd3fa4932fcc738fd80b544aa8fb368b2c94a36..2441c177c688b146d92e85317d531c4b
  #include "graphics_jni_helpers.h"
  #include "utils/Blur.h"
  
- using namespace android::uirenderer;
+@@ -28,6 +32,34 @@ using namespace android::uirenderer;
  
-+// Sigma cap for the Oplus blur hooks below, keeping large Oplus radii within HWUI limits.
-+static constexpr float kMaxHwuiBlurSigma = 28.0f;
-+
+ static constexpr float kMaxHwuiBlurSigma = 28.0f;
+ 
 +static sk_sp<SkImageFilter> maskGradientBlur(sk_sp<SkImageFilter> blurFilter,
 +        jfloat radiusLeft, jfloat radiusRight, jfloat radiusTop, jfloat radiusBottom) {
 +    constexpr float kMinGradientDelta = 0.5f;
@@ -143,7 +141,7 @@ index dcd3fa4932fcc738fd80b544aa8fb368b2c94a36..2441c177c688b146d92e85317d531c4b
  static jlong createOffsetEffect(
      JNIEnv* env,
      jobject,
-@@ -49,6 +86,46 @@ static jlong createBlurEffect(JNIEnv* env , jobject, jfloat radiusX,
+@@ -55,6 +87,46 @@ static jlong createBlurEffect(JNIEnv* env , jobject, jfloat radiusX,
      return reinterpret_cast<jlong>(blurFilter.release());
  }
  
@@ -190,7 +188,7 @@ index dcd3fa4932fcc738fd80b544aa8fb368b2c94a36..2441c177c688b146d92e85317d531c4b
  static jlong createBitmapEffect(
      JNIEnv* env,
      jobject,
-@@ -168,6 +245,8 @@ static const JNINativeMethod gRenderEffectMethods[] = {
+@@ -174,6 +246,8 @@ static const JNINativeMethod gRenderEffectMethods[] = {
          {"nativeGetFinalizer", "()J", (void*)getRenderEffectFinalizer},
          {"nativeCreateOffsetEffect", "(FFJ)J", (void*)createOffsetEffect},
          {"nativeCreateBlurEffect", "(FFJI)J", (void*)createBlurEffect},
