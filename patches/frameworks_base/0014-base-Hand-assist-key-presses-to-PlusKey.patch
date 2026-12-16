@@ -1,0 +1,217 @@
+From 5ded3ea34e008a98ea60fc0f592004b7357530b8 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Tue, 15 Dec 2026 22:43:40 +0900
+Subject: [PATCH] base: Hand assist key presses to PlusKey
+
+When the PlusKey app (com.oplus.pluskey) is installed, send short and
+long assist key presses to it as broadcasts, with whether the screen
+was on. PlusKey then decides what to run, and wakes the screen itself
+on a short press, so the key no longer wakes the device on key-down.
+
+Assisted-by: LLM
+Change-Id: I0b5731e40a7dbd490fc172093a14cd72b33e98f0
+
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index 2c6324be3a4baa66818e090bedfeaf96fbfc0cfc..5adaf20f562e6027ca8f146c44ed11c204568ada 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -643,6 +643,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+     boolean mWakeOnAssistKeyPress;
+     boolean mAssistCameraShutter;
+     boolean mAssistCameraShutterPressed;
++    private PlusKeyController mPlusKey;
+     boolean mWakeOnBackKeyPress;
+     boolean mSilenceRingerOnSleepKey;
+     long mWakeUpToLastStateTimeout;
+@@ -1880,6 +1881,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+     }
+ 
+     private void assistPress() {
++        if (mPlusKey.isAvailable()) {
++            cancelPreloadRecentApps();
++            mPlusKey.onShortPress();
++            return;
++        }
++
+         if (canPerformKeyAction(mAssistPressAction)) {
+             if (mAssistPressAction != Action.APP_SWITCH) {
+                 cancelPreloadRecentApps();
+@@ -1896,6 +1903,13 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+     }
+ 
+     private void assistLongPress() {
++        if (mPlusKey.isAvailable()) {
++            cancelPreloadRecentApps();
++            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, "Plus Key - Long Press");
++            mPlusKey.onLongPress();
++            return;
++        }
++
+         if (canPerformKeyAction(mAssistLongPressAction)) {
+             if (mAssistLongPressAction != Action.APP_SWITCH) {
+                 cancelPreloadRecentApps();
+@@ -3144,6 +3158,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+         mTalkbackShortcutController = injector.getTalkbackShortcutController();
+         mWindowWakeUpPolicy = injector.getWindowWakeUpPolicy();
++        mPlusKey = new PlusKeyController(mContext, mHandler);
+         initSingleKeyGestureRules(injector.getLooper());
+         initKeyGestures();
+         mButtonOverridePermissionChecker = injector.getButtonOverridePermissionChecker();
+@@ -3408,7 +3423,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+         @Override
+         public boolean supportLongPress() {
+-            return mAssistLongPressAction != Action.NOTHING;
++            return mPlusKey.isAvailable() || mAssistLongPressAction != Action.NOTHING;
+         }
+ 
+         @Override
+@@ -5984,8 +5999,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             }
+             case KeyEvent.KEYCODE_ASSIST: {
+                 if (down) {
++                    mPlusKey.onKeyDown(interactive);
+                     if (!interactive) {
+-                        isWakeKey = mWakeOnAssistKeyPress;
++                        isWakeKey = wakeOnAssistKeyDown();
+                         if (!isWakeKey) {
+                             useHapticFeedback = false;
+                         }
+@@ -6271,7 +6287,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+             case KeyEvent.KEYCODE_MENU:
+                 return mWakeOnMenuKeyPress;
+             case KeyEvent.KEYCODE_ASSIST:
+-                return mWakeOnAssistKeyPress;
++                return wakeOnAssistKeyDown();
+             case KeyEvent.KEYCODE_APP_SWITCH:
+                 return mWakeOnAppSwitchKeyPress;
+             case KeyEvent.KEYCODE_CAMERA:
+@@ -6281,6 +6297,15 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         return true;
+     }
+ 
++    /**
++     * Whether the assist key wakes the device as soon as it goes down. Not when
++     * Plus Key handles it: a press wakes the screen there, but a press and hold
++     * runs its action with the screen left off, which is only known later.
++     */
++    private boolean wakeOnAssistKeyDown() {
++        return mWakeOnAssistKeyPress && !mPlusKey.isAvailable();
++    }
++
+     /**
+      * When the screen is off we ignore some keys that might otherwise typically
+      * be considered wake keys.  We filter them out here.
+@@ -6304,7 +6329,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+                 return mWakeOnDpadKeyPress;
+ 
+             case KeyEvent.KEYCODE_ASSIST:
+-                return mWakeOnAssistKeyPress;
++                return wakeOnAssistKeyDown();
+ 
+             case KeyEvent.KEYCODE_BACK:
+                 return mWakeOnBackKeyPress;
+diff --git a/services/core/java/com/android/server/policy/PlusKeyController.java b/services/core/java/com/android/server/policy/PlusKeyController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..86c4de1506bd99d979c569b8264ac479a707d02f
+--- /dev/null
++++ b/services/core/java/com/android/server/policy/PlusKeyController.java
+@@ -0,0 +1,97 @@
++/*
++ * SPDX-FileCopyrightText: 2026 AxionOS-macan
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.server.policy;
++
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageManager;
++import android.os.Handler;
++import android.os.UserHandle;
++import android.util.Slog;
++
++/**
++ * Forwards assist key presses to the Plus Key app when it is installed.
++ *
++ * The Plus Key app decides what each press does. When it is missing or
++ * disabled, the assist key keeps the regular Lineage key actions.
++ */
++final class PlusKeyController {
++    private static final String TAG = "PlusKeyController";
++
++    static final String PACKAGE = "com.oplus.pluskey";
++    private static final String ACTION_SHORT_PRESS = PACKAGE + ".SHORT_PRESS";
++    private static final String ACTION_LONG_PRESS = PACKAGE + ".LONG_PRESS";
++    /** Whether the device was interactive when the key went down. */
++    private static final String EXTRA_INTERACTIVE = "interactive";
++
++    private final Context mContext;
++    private volatile Boolean mAvailable;
++    private volatile boolean mDownInteractive = true;
++
++    PlusKeyController(Context context, Handler handler) {
++        mContext = context;
++
++        final IntentFilter filter = new IntentFilter();
++        filter.addAction(Intent.ACTION_PACKAGE_ADDED);
++        filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
++        filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
++        filter.addDataScheme("package");
++        filter.addDataSchemeSpecificPart(PACKAGE, 0 /* PatternMatcher.PATTERN_LITERAL */);
++        mContext.registerReceiverAsUser(new BroadcastReceiver() {
++            @Override
++            public void onReceive(Context context, Intent intent) {
++                mAvailable = null;
++            }
++        }, UserHandle.ALL, filter, null, handler);
++    }
++
++    boolean isAvailable() {
++        Boolean available = mAvailable;
++        if (available == null) {
++            available = queryAvailable();
++            mAvailable = available;
++        }
++        return available;
++    }
++
++    private boolean queryAvailable() {
++        try {
++            final ApplicationInfo info =
++                    mContext.getPackageManager().getApplicationInfo(PACKAGE, 0);
++            return info.enabled;
++        } catch (PackageManager.NameNotFoundException e) {
++            return false;
++        }
++    }
++
++    void onKeyDown(boolean interactive) {
++        mDownInteractive = interactive;
++    }
++
++    void onShortPress() {
++        send(ACTION_SHORT_PRESS);
++    }
++
++    void onLongPress() {
++        send(ACTION_LONG_PRESS);
++    }
++
++    private void send(String action) {
++        final Intent intent = new Intent(action)
++                .setPackage(PACKAGE)
++                .putExtra(EXTRA_INTERACTIVE, mDownInteractive)
++                .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES
++                        | Intent.FLAG_RECEIVER_FOREGROUND);
++        try {
++            mContext.sendBroadcastAsUser(intent, UserHandle.CURRENT);
++        } catch (RuntimeException e) {
++            Slog.w(TAG, "Failed to send " + action, e);
++        }
++    }
++}

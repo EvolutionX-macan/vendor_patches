@@ -1,0 +1,36 @@
+From f12ea6d345e012b71ef0445d2229819ba1bf1702 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Thu, 16 Jul 2026 19:02:45 +0900
+Subject: [PATCH] sdk: Add assist key camera shutter toggle [3]
+
+Change-Id: I094151f246d468804762e72663837b6dda00d24d
+
+diff --git a/sdk/src/java/lineageos/providers/LineageSettings.java b/sdk/src/java/lineageos/providers/LineageSettings.java
+index 1352c4f84db609ee55e422e42f3c1da21816ddfe..a8a9deba95092c4f6eae56c56f256126f28cf783 100644
+--- a/sdk/src/java/lineageos/providers/LineageSettings.java
++++ b/sdk/src/java/lineageos/providers/LineageSettings.java
+@@ -1377,6 +1377,16 @@ public final class LineageSettings {
+         public static final Validator ASSIST_WAKE_SCREEN_VALIDATOR =
+                 sBooleanValidator;
+ 
++        /**
++         * Whether to use the assist key as a camera shutter while a camera is active.
++         * 0 = 0ff, 1 = on
++         */
++        public static final String ASSIST_CAMERA_SHUTTER = "assist_camera_shutter";
++
++        /** @hide */
++        public static final Validator ASSIST_CAMERA_SHUTTER_VALIDATOR =
++                sBooleanValidator;
++
+         /**
+          * Whether to wake the screen with the app switch key, the value is boolean.
+          * 0 = 0ff, 1 = on
+@@ -2294,6 +2304,7 @@ public final class LineageSettings {
+             }
+             VALIDATORS.put(HOME_WAKE_SCREEN, HOME_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(ASSIST_WAKE_SCREEN, ASSIST_WAKE_SCREEN_VALIDATOR);
++            VALIDATORS.put(ASSIST_CAMERA_SHUTTER, ASSIST_CAMERA_SHUTTER_VALIDATOR);
+             VALIDATORS.put(APP_SWITCH_WAKE_SCREEN, APP_SWITCH_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(CAMERA_WAKE_SCREEN, CAMERA_WAKE_SCREEN_VALIDATOR);
+             VALIDATORS.put(CAMERA_SLEEP_ON_RELEASE, CAMERA_SLEEP_ON_RELEASE_VALIDATOR);

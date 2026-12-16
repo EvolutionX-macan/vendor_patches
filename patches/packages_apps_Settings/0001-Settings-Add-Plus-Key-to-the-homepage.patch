@@ -1,0 +1,229 @@
+From 091c5a69e5f4a711ee00c316a6602c817d213848 Mon Sep 17 00:00:00 2001
+From: blazerpaul15 <blazerpaul15@gmail.com>
+Date: Wed, 16 Dec 2026 23:28:15 +0900
+Subject: [PATCH] Settings: Add Plus Key to the homepage
+
+Show a Plus Key entry below Battery when the PlusKey app is installed,
+and open its settings when tapped.
+
+Assisted-by: LLM
+Change-Id: I91a71672c0bcb39183d249de7a2c1d46b00b34c3
+
+diff --git a/res/drawable/ic_homepage_pluskey.xml b/res/drawable/ic_homepage_pluskey.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..aebb0f4e31320a5aec397ec52a81108e9ad28307
+--- /dev/null
++++ b/res/drawable/ic_homepage_pluskey.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  SPDX-FileCopyrightText: 2026 EvolutionX-macan
++  SPDX-License-Identifier: Apache-2.0
++  -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++
++    <item>
++        <com.android.settingslib.widget.AdaptiveIconShapeDrawable
++            android:width="@dimen/dashboard_tile_image_size"
++            android:height="@dimen/dashboard_tile_image_size"
++            android:color="@color/homepage_pluskey_background" />
++    </item>
++
++    <item
++        android:width="@dimen/dashboard_tile_foreground_image_size"
++        android:height="@dimen/dashboard_tile_foreground_image_size"
++        android:start="@dimen/dashboard_tile_foreground_image_inset"
++        android:top="@dimen/dashboard_tile_foreground_image_inset"
++        android:drawable="@drawable/ic_settings_pluskey_expressive" />
++</layer-list>
+diff --git a/res/drawable/ic_settings_pluskey_expressive.xml b/res/drawable/ic_settings_pluskey_expressive.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..d34c2ddaab9513bcd1f10f8953e7a9f242ac58a8
+--- /dev/null
++++ b/res/drawable/ic_settings_pluskey_expressive.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  SPDX-FileCopyrightText: 2026 EvolutionX-macan
++  SPDX-License-Identifier: Apache-2.0
++  -->
++<com.android.settings.widget.TintDrawable
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    android:drawable="@drawable/ic_settings_pluskey_glyph"
++    android:tint="@color/homepage_pluskey_foreground" />
+diff --git a/res/drawable/ic_settings_pluskey_filled.xml b/res/drawable/ic_settings_pluskey_filled.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e6b73291fad6280091abc6d46629d944e93717a
+--- /dev/null
++++ b/res/drawable/ic_settings_pluskey_filled.xml
+@@ -0,0 +1,28 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  SPDX-FileCopyrightText: 2026 EvolutionX-macan
++  SPDX-License-Identifier: Apache-2.0
++  -->
++<!-- Plus Key: the side of the phone with its key being pressed, in a circle.
++     Shape taken from the OxygenOS Settings "Shortcut button" icon. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24"
++    android:tint="?android:attr/colorControlNormal">
++
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M10.508,13.327C10.662,13.137 10.662,12.865 10.508,12.674L9.324,11.208C9.017,10.827 8.401,11.044 8.401,11.534L8.401,12.386L6.443,12.386C6.104,12.386 5.828,12.661 5.828,13.001C5.828,13.34 6.104,13.616 6.443,13.616L8.401,13.616L8.401,14.467C8.401,14.957 9.017,15.175 9.324,14.793L10.508,13.327Z" />
++
++    <path
++        android:fillColor="@android:color/white"
++        android:pathData="M16.662,7.732L16.58,7.731C16.203,7.731 15.882,7.731 15.6,7.803C14.78,8.011 14.139,8.651 13.931,9.471C13.859,9.754 13.86,10.075 13.86,10.452L13.86,10.534V20.538C13.86,20.952 14.196,21.288 14.61,21.288C15.024,21.288 15.36,20.952 15.36,20.538V10.534C15.36,10.029 15.366,9.916 15.385,9.841C15.458,9.554 15.682,9.329 15.969,9.256C16.044,9.237 16.157,9.232 16.662,9.232H19.566C19.98,9.232 20.316,8.896 20.316,8.482C20.316,8.067 19.98,7.732 19.566,7.732H16.662ZM12.493,10.474C12.031,10.474 11.658,10.852 11.662,11.314L11.697,14.705C11.702,15.16 12.073,15.527 12.528,15.527H13.094C13.237,15.527 13.354,15.411 13.354,15.268V10.734C13.354,10.591 13.237,10.474 13.094,10.474H12.493Z" />
++
++    <path
++        android:fillColor="#00000000"
++        android:strokeColor="@android:color/white"
++        android:strokeWidth="1.5"
++        android:pathData="M12,12m-9.25,0a9.25,9.25 0,1 1,18.5 0a9.25,9.25 0,1 1,-18.5 0" />
++</vector>
+diff --git a/res/drawable/ic_settings_pluskey_glyph.xml b/res/drawable/ic_settings_pluskey_glyph.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..1b7aaf4df4d7a7ad26c532b82e483a67cf0e42e9
+--- /dev/null
++++ b/res/drawable/ic_settings_pluskey_glyph.xml
+@@ -0,0 +1,29 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  SPDX-FileCopyrightText: 2026 EvolutionX-macan
++  SPDX-License-Identifier: Apache-2.0
++  -->
++<!-- The Plus Key icon without its circle, centred, for the coloured homepage shape. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24">
++
++    <group
++        android:pivotX="12"
++        android:pivotY="12"
++        android:scaleX="1.15"
++        android:scaleY="1.15"
++        android:translateX="-1.23"
++        android:translateY="-2.88">
++
++        <path
++            android:fillColor="@android:color/white"
++            android:pathData="M10.508,13.327C10.662,13.137 10.662,12.865 10.508,12.674L9.324,11.208C9.017,10.827 8.401,11.044 8.401,11.534L8.401,12.386L6.443,12.386C6.104,12.386 5.828,12.661 5.828,13.001C5.828,13.34 6.104,13.616 6.443,13.616L8.401,13.616L8.401,14.467C8.401,14.957 9.017,15.175 9.324,14.793L10.508,13.327Z" />
++
++        <path
++            android:fillColor="@android:color/white"
++            android:pathData="M16.662,7.732L16.58,7.731C16.203,7.731 15.882,7.731 15.6,7.803C14.78,8.011 14.139,8.651 13.931,9.471C13.859,9.754 13.86,10.075 13.86,10.452L13.86,10.534V20.538C13.86,20.952 14.196,21.288 14.61,21.288C15.024,21.288 15.36,20.952 15.36,20.538V10.534C15.36,10.029 15.366,9.916 15.385,9.841C15.458,9.554 15.682,9.329 15.969,9.256C16.044,9.237 16.157,9.232 16.662,9.232H19.566C19.98,9.232 20.316,8.896 20.316,8.482C20.316,8.067 19.98,7.732 19.566,7.732H16.662ZM12.493,10.474C12.031,10.474 11.658,10.852 11.662,11.314L11.697,14.705C11.702,15.16 12.073,15.527 12.528,15.527H13.094C13.237,15.527 13.354,15.411 13.354,15.268V10.734C13.354,10.591 13.237,10.474 13.094,10.474H12.493Z" />
++    </group>
++</vector>
+diff --git a/res/values/pluskey_strings.xml b/res/values/pluskey_strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9b26bb1772a41a5b41009f766dce22bda0f0b40b
+--- /dev/null
++++ b/res/values/pluskey_strings.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  SPDX-FileCopyrightText: 2026 EvolutionX-macan
++  SPDX-License-Identifier: Apache-2.0
++  -->
++<resources>
++    <!-- Settings homepage entry for the PlusKey app -->
++    <string name="pluskey_title">Plus Key</string>
++    <string name="pluskey_summary">Sound mode, camera, shortcuts</string>
++
++    <color name="homepage_pluskey_foreground">@color/homepage_grey_fg</color>
++    <color name="homepage_pluskey_background">@color/homepage_grey_bg</color>
++</resources>
+diff --git a/res/xml/top_level_settings.xml b/res/xml/top_level_settings.xml
+index 348aa2a44dd0777463aa6f1b07dd5cc6f47fc9d2..dd8d3e9eb0ff636b74de3da397203b5acc608e4a 100644
+--- a/res/xml/top_level_settings.xml
++++ b/res/xml/top_level_settings.xml
+@@ -161,6 +161,14 @@
+             settings:highlightableMenuKey="@string/menu_key_battery"
+             settings:controller="com.android.settings.fuelgauge.TopLevelBatteryPreferenceController"/>
+ 
++        <com.android.settings.widget.HomepagePreference
++            android:icon="@drawable/ic_settings_pluskey_filled"
++            android:key="top_level_pluskey"
++            android:order="-25"
++            android:title="@string/pluskey_title"
++            android:summary="@string/pluskey_summary"
++            settings:controller="com.android.settings.gestures.TopLevelPlusKeyPreferenceController"/>
++
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="com.android.settings.system.SystemDashboardFragment"
+             android:icon="@drawable/ic_settings_system_dashboard_filled"
+diff --git a/res/xml/top_level_settings_expressive.xml b/res/xml/top_level_settings_expressive.xml
+index 5b7aad767f3d7956540b68b2dc0d35322422c211..f2dd10794826c2a7ab8c9867fe551834e49a1e0d 100644
+--- a/res/xml/top_level_settings_expressive.xml
++++ b/res/xml/top_level_settings_expressive.xml
+@@ -156,6 +156,14 @@
+             settings:highlightableMenuKey="@string/menu_key_battery"
+             settings:controller="com.android.settings.fuelgauge.TopLevelBatteryPreferenceController"/>
+ 
++        <com.android.settings.widget.HomepagePreference
++            android:icon="@drawable/ic_homepage_pluskey"
++            android:key="top_level_pluskey"
++            android:order="-25"
++            android:title="@string/pluskey_title"
++            android:summary="@string/pluskey_summary"
++            settings:controller="com.android.settings.gestures.TopLevelPlusKeyPreferenceController"/>
++
+         <com.android.settings.widget.HomepagePreference
+             android:fragment="com.android.settings.system.SystemDashboardFragment"
+             android:icon="@drawable/ic_homepage_system_dashboard"
+diff --git a/src/com/android/settings/gestures/TopLevelPlusKeyPreferenceController.java b/src/com/android/settings/gestures/TopLevelPlusKeyPreferenceController.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..28e388b14cf062d49c2a2d29223f8e482754ef5f
+--- /dev/null
++++ b/src/com/android/settings/gestures/TopLevelPlusKeyPreferenceController.java
+@@ -0,0 +1,44 @@
++/*
++ * SPDX-FileCopyrightText: 2026 EvolutionX-macan
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package com.android.settings.gestures;
++
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++
++import androidx.preference.Preference;
++
++import com.android.settings.core.BasePreferenceController;
++
++/** Shows the Plus Key entry on the homepage when the PlusKey app is installed. */
++public class TopLevelPlusKeyPreferenceController extends BasePreferenceController {
++
++    private static final ComponentName PLUSKEY_ACTIVITY = new ComponentName(
++            "com.oplus.pluskey", "com.oplus.pluskey.ui.PlusKeyActivity");
++
++    public TopLevelPlusKeyPreferenceController(Context context, String key) {
++        super(context, key);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return mContext.getPackageManager().queryIntentActivities(getIntent(), 0).isEmpty()
++                ? UNSUPPORTED_ON_DEVICE : AVAILABLE;
++    }
++
++    @Override
++    public boolean handlePreferenceTreeClick(Preference preference) {
++        if (getPreferenceKey().equals(preference.getKey())) {
++            preference.getContext().startActivity(getIntent());
++            return true;
++        }
++        return super.handlePreferenceTreeClick(preference);
++    }
++
++    private static Intent getIntent() {
++        return new Intent().setComponent(PLUSKEY_ACTIVITY);
++    }
++}
