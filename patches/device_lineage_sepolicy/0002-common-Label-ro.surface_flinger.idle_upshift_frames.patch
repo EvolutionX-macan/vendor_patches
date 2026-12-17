@@ -1,4 +1,4 @@
-From cd0eeca495a548b2c976e520f73b9976be96a106 Mon Sep 17 00:00:00 2001
+From 24e3229b272b1997d09b4004b548901d92df8313 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 29 Nov 2026 19:53:56 +0900
 Subject: [PATCH] common: Label ro.surface_flinger.idle_upshift_frames
@@ -9,18 +9,16 @@ property like the other SurfaceFlinger timer properties.
 
 Assisted-by: LLM
 Change-Id: I7766035a37776f32377e002d302c814c614bb3de
----
- common/private/property_contexts | 3 +++
- 1 file changed, 3 insertions(+)
 
 diff --git a/common/private/property_contexts b/common/private/property_contexts
-index 1bc5cde..c627cae 100644
+index 3aee01502fffe7a60bc886305d5e1bde30f7c9da..0f31117601789e8e08d0fb6b6c551971a25ad4b2 100644
 --- a/common/private/property_contexts
 +++ b/common/private/property_contexts
-@@ -92,3 +92,6 @@ ro.product.fingerprint u:object_r:build_prop:s0 exact string
+@@ -77,6 +77,7 @@ persist.vendor.recovery_update         u:object_r:recovery_update_prop:s0
+ ro.surface_flinger.blur_disabled_by_default u:object_r:surfaceflinger_prop:s0 exact bool
+ ro.surface_flinger.refresh_rate_overlay_node u:object_r:surfaceflinger_prop:s0 exact string
+ ro.surface_flinger.use_legacy_vds_refresh_pacing u:object_r:surfaceflinger_prop:s0 exact bool
++ro.surface_flinger.idle_upshift_frames u:object_r:surfaceflinger_prop:s0 exact int
+ sys.surface_flinger.idle_timer_disabled u:object_r:surfaceflinger_idle_timer_prop:s0 exact bool
  
- # Play Integrity staging props read by bionic in DroidGuard
- persist.sys.pif.                       u:object_r:pif_prop:s0
-+
-+# SurfaceFlinger idle upshift hold
-+ro.surface_flinger.idle_upshift_frames  u:object_r:surfaceflinger_prop:s0 exact int
+ # xtra-daemon control
