@@ -1,4 +1,4 @@
-From a41f1aeb58809f5a068fefc3b9d46fae03cb7c72 Mon Sep 17 00:00:00 2001
+From 0c3bff1e704a5ad1aca94b02ce6908b182349466 Mon Sep 17 00:00:00 2001
 From: blazerpaul15 <blazerpaul15@gmail.com>
 Date: Sun, 22 Nov 2026 16:50:45 +0900
 Subject: [PATCH] base: Add bypass charging support
@@ -16,7 +16,7 @@ Content-Transfer-Encoding: 8bit
   restores the saved state afterwards. A stale bypass state is restored
   and the power receiver registered once GameSpace starts. EvoX's
   GameSpace session handling is unchanged.
-- SystemUI: Bypass charging QS tile, Ax platform feature, bypass battery
+- SystemUI: Bypass charging QS tile, bypass battery
   glyph, and a lock screen "Bypass charging • X.X W" indication.
 
 Gated by persist.sys.battery_bypass_supported.
@@ -138,7 +138,7 @@ index 0000000000000000000000000000000000000000..f63874c9413257076edbb2362f43e252
 +    </group>
 +</vector>
 diff --git a/packages/SystemUI/res/values/cm_strings.xml b/packages/SystemUI/res/values/cm_strings.xml
-index 2482f69895d306fda4244591c52e8cd2824d26bb..3c7507473f6aa2e59a5125c1abf38e7416f333cd 100644
+index f6429f5f726ed133d12fab09267cd65224a34ae2..387be332238ac8a06045ea89101aeaa17c6aff42 100644
 --- a/packages/SystemUI/res/values/cm_strings.xml
 +++ b/packages/SystemUI/res/values/cm_strings.xml
 @@ -78,6 +78,9 @@
@@ -165,7 +165,7 @@ index 0d1116b34a34b67e269a396cb0e1c90cf0815bea..70c7d28b482d4fb6963683428dc65948
  
      <!-- The tiles to display in QuickSettings -->
 diff --git a/packages/SystemUI/res/values/evolution_config.xml b/packages/SystemUI/res/values/evolution_config.xml
-index 02b0ec5b6d7b6b819960fb2d2d149b7f68b34784..58ab102ee88ffc097c9a63138bc779e9239545b4 100644
+index c44a71016439be72c3dcfd22997a0e7be91dc8ac..169162406dd27746c5cbaab79f6e5bdd5408f930 100644
 --- a/packages/SystemUI/res/values/evolution_config.xml
 +++ b/packages/SystemUI/res/values/evolution_config.xml
 @@ -53,6 +53,7 @@
@@ -176,117 +176,6 @@ index 02b0ec5b6d7b6b819960fb2d2d149b7f68b34784..58ab102ee88ffc097c9a63138bc779e9
      <string name="config_batterymeterPowersavePath" translatable="false">M9,10l-2,0l0,-2l-2,0l0,2l-2,0l0,2l2,0l0,2l2,0l0,-2l2,0z</string>
      <bool name="config_batterymeterDualTone">false</bool>
      <integer name="config_batterymeterWidth">12</integer>
-diff --git a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureController.kt b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureController.kt
-index fdced0ad0c840536dc66e45d295c30152983c6f2..ce854530f3df6f76b3672487a252b8a0c67c2b66 100644
---- a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureController.kt
-+++ b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureController.kt
-@@ -33,11 +33,13 @@ import android.nfc.NfcAdapter
- import android.os.PowerManager
- import android.os.RemoteException
- import android.os.ServiceManager
-+import android.os.SystemProperties
- import android.os.UserHandle
- import android.provider.Settings
- import android.service.dreams.IDreamManager
- import android.util.Log
- import com.android.axion.platform.AxPlatformClient
-+import com.android.internal.app.IGameSpaceService
- import com.android.settingslib.bluetooth.CachedBluetoothDevice
- import com.android.settingslib.bluetooth.LocalBluetoothManager
- import com.android.systemui.dagger.SysUISingleton
-@@ -103,6 +105,10 @@ class AxPlatformFeatureController @Inject constructor(
-     internal val lineageHardware: LineageHardwareManager? = try {
-         LineageHardwareManager.getInstance(context)
-     } catch (e: Exception) { null }
-+    private fun getGameSpaceService(): IGameSpaceService? =
-+        try {
-+            IGameSpaceService.Stub.asInterface(ServiceManager.getService("game_space"))
-+        } catch (e: Exception) { null }
- 
-     private val screenshotHelper = ScreenshotHelper(context)
-     private val screenshotHandler = Handler(Looper.getMainLooper())
-@@ -127,6 +133,8 @@ class AxPlatformFeatureController @Inject constructor(
-                 add(AxPlatformClient.FEATURE_READING_MODE)
-             if (batteryController.isReverseSupported)
-                 add(AxPlatformClient.FEATURE_POWER_SHARE)
-+            if (SystemProperties.getBoolean("persist.sys.battery_bypass_supported", false))
-+                add(AxPlatformClient.FEATURE_BYPASS_CHARGING)
-             add(AxPlatformClient.FEATURE_CAFFEINE)
-             add(AxPlatformClient.FEATURE_VPN)
-             add(AxPlatformClient.FEATURE_CAST)
-@@ -241,6 +249,9 @@ class AxPlatformFeatureController @Inject constructor(
-             }
-             AxPlatformClient.FEATURE_POWER_SHARE ->
-                 batteryController.setReverseState(!batteryController.isReverseOn)
-+            AxPlatformClient.FEATURE_BYPASS_CHARGING -> setBypassCharging(
-+                !(getGameSpaceService()?.isBypassChargeActive ?: false)
-+            )
-             AxPlatformClient.FEATURE_CAFFEINE -> {
-                 if (wakeLock.isHeld) {
-                     wakeLock.release()
-@@ -364,6 +375,7 @@ class AxPlatformFeatureController @Inject constructor(
-             }
-             AxPlatformClient.FEATURE_POWER_SHARE ->
-                 batteryController.setReverseState(enabled)
-+            AxPlatformClient.FEATURE_BYPASS_CHARGING -> setBypassCharging(enabled)
-             AxPlatformClient.FEATURE_CAFFEINE -> {
-                 if (enabled && !wakeLock.isHeld) {
-                     wakeLock.acquire(CAFFEINE_DURATION_MS)
-@@ -444,6 +456,19 @@ class AxPlatformFeatureController @Inject constructor(
-         )
-     }
- 
-+    private fun setBypassCharging(enabled: Boolean) {
-+        try {
-+            val service = getGameSpaceService()
-+            service?.setBypassCharge(enabled)
-+            stateManager.broadcastBool(
-+                AxPlatformClient.FEATURE_BYPASS_CHARGING,
-+                service?.isBypassChargeActive ?: false
-+            )
-+        } catch (e: RemoteException) {
-+            Log.w(TAG, "Bypass charging toggle failed", e)
-+        }
-+    }
-+
-     companion object {
-         private const val TAG = "AxPlatformFeatureCtrl"
-         private const val CAFFEINE_DURATION_MS = 5L * 60 * 1000
-@@ -452,6 +477,7 @@ class AxPlatformFeatureController @Inject constructor(
-         const val SETTING_REDUCE_BRIGHT = "reduce_bright_colors_activated"
-         const val SETTING_ONE_HANDED = "one_handed_mode_enabled"
-         const val SETTING_SMART_PIXELS = "ax_smart_pixel_filter_enabled"
-+        const val SETTING_BYPASS_CHARGE_ACTIVE = "bypass_charge_active"
- 
-         fun isDarkMode(config: Configuration): Boolean =
-             (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-diff --git a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt
-index 181af420033f71b9473dcd7371f3959abee72cd3..3b51cff8a8d43426b2ba31701d281e06e1daf309 100644
---- a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt
-+++ b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformFeatureMapper.kt
-@@ -134,6 +134,7 @@ class AxPlatformFeatureMapper @Inject constructor(
-             AxPlatformClient.FEATURE_DREAM to R.string.start_dreams,
-             AxPlatformClient.FEATURE_READING_MODE to R.string.quick_settings_reading_mode,
-             AxPlatformClient.FEATURE_POWER_SHARE to R.string.quick_settings_powershare_label,
-+            AxPlatformClient.FEATURE_BYPASS_CHARGING to R.string.quick_settings_bypass_charging_label,
-             AxPlatformClient.FEATURE_CAFFEINE to R.string.quick_settings_caffeine_label,
-             AxPlatformClient.FEATURE_VPN to R.string.quick_settings_vpn_label,
-             AxPlatformClient.FEATURE_CAST to R.string.quick_settings_cast_title,
-diff --git a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
-index 9ceb5e034cc59d5eb1d13c81e9353db378dfeb3d..f8bef7f44e6c99629fdab2399f0bec1717db6c02 100644
---- a/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
-+++ b/packages/SystemUI/src/com/android/systemui/ax/AxPlatformObservers.kt
-@@ -217,6 +217,10 @@ class AxPlatformObservers @Inject constructor(
-             Settings.Global.HEADS_UP_NOTIFICATIONS_ENABLED,
-             AxPlatformClient.FEATURE_HEADS_UP
-         )
-+        stateManager.observeGlobal(
-+            AxPlatformFeatureController.SETTING_BYPASS_CHARGE_ACTIVE,
-+            AxPlatformClient.FEATURE_BYPASS_CHARGING
-+        )
-         stateManager.broadcastBool(
-             AxPlatformClient.FEATURE_AUTO_SYNC,
-             ContentResolver.getMasterSyncAutomatically()
 diff --git a/packages/SystemUI/src/com/android/systemui/battery/AccessorizedBatteryDrawable.kt b/packages/SystemUI/src/com/android/systemui/battery/AccessorizedBatteryDrawable.kt
 index fec83de528f3ae615cfc4d289d2de4855d89ae4b..83383b5bdd0b792ddb0a085146dbb09f140ac51a 100644
 --- a/packages/SystemUI/src/com/android/systemui/battery/AccessorizedBatteryDrawable.kt
@@ -540,10 +429,10 @@ index 0c91f8ea2c470715029be647a655a9535cba4f8d..ae0708088f50595adfc844fd8402218d
                  SysUiR.string.config_batterymeterPowersavePath)
          plusPath.set(PathParser.createPathFromPathData(plusPathString))
 diff --git a/packages/SystemUI/src/com/android/systemui/lineage/LineageModule.kt b/packages/SystemUI/src/com/android/systemui/lineage/LineageModule.kt
-index 35a37156807a82544234c4c96db60bf27bb793ec..93e942c05ad172db37a8866560294b3a5c3a9c08 100644
+index 26bb08f6ff1b0f31d9910ef72e308067bb0920ea..ef6ed509caf476473773536f2b228811119598b9 100644
 --- a/packages/SystemUI/src/com/android/systemui/lineage/LineageModule.kt
 +++ b/packages/SystemUI/src/com/android/systemui/lineage/LineageModule.kt
-@@ -24,6 +24,7 @@ import com.android.systemui.qs.tiles.AmbientDisplayTile
+@@ -26,6 +26,7 @@ import com.android.systemui.qs.tiles.AmbientDisplayTile
  import com.android.systemui.qs.tiles.AODTile
  import com.android.systemui.qs.tiles.AutoBrightnessTile
  import com.android.systemui.qs.tiles.BlurTile
@@ -551,7 +440,7 @@ index 35a37156807a82544234c4c96db60bf27bb793ec..93e942c05ad172db37a8866560294b3a
  import com.android.systemui.qs.tiles.CPUInfoTile
  import com.android.systemui.qs.tiles.CaffeineTile
  import com.android.systemui.qs.tiles.CompassTile
-@@ -86,6 +87,12 @@ interface LineageModule {
+@@ -95,6 +96,12 @@ interface LineageModule {
      @StringKey(BlurTile.TILE_SPEC)
      fun bindBlurTile(blurTile: BlurTile): QSTileImpl<*>
  
@@ -564,7 +453,7 @@ index 35a37156807a82544234c4c96db60bf27bb793ec..93e942c05ad172db37a8866560294b3a
      /** Inject CPUInfoTile into tileMap in QSModule */
      @Binds
      @IntoMap
-@@ -246,6 +253,7 @@ interface LineageModule {
+@@ -255,6 +262,7 @@ interface LineageModule {
          const val AMBIENT_DISPLAY_TILE_SPEC = "ambient_display"
          const val AOD_TILE_SPEC = "aod"
          const val AUTO_BRIGHTNESS_TILE_SPEC = "autobrightness"
@@ -572,7 +461,7 @@ index 35a37156807a82544234c4c96db60bf27bb793ec..93e942c05ad172db37a8866560294b3a
          const val CAFFEINE_TILE_SPEC = "caffeine"
          const val COMPASS_TILE_SPEC = "compass"
          const val CPU_INFO_TILE_SPEC = "cpuinfo"
-@@ -357,6 +365,21 @@ interface LineageModule {
+@@ -366,6 +374,21 @@ interface LineageModule {
                  category = TileCategory.ACCESSIBILITY,
              )
  
@@ -1174,7 +1063,7 @@ index 1edebf0b813d136cf0b51c2f0798826218319258..fe0582f4ed639276a10cd4c08fb2cb6e
          mGamePackageHandler.registerPackageReceiver();
          mGameListManager.registerGameListObserver(mHandler);
 diff --git a/services/core/java/com/android/server/wm/GameStateDispatcher.java b/services/core/java/com/android/server/wm/GameStateDispatcher.java
-index 5108548730ee18771df3512d770f1807e73cb4fb..aafdbc1b07c49b141db2d4dcb4818a885b6efbfe 100644
+index 6a872614cf928c4d5b75260febf6febbf622a095..c8371f7d75b60284fec95178468c4c7aae6478a7 100644
 --- a/services/core/java/com/android/server/wm/GameStateDispatcher.java
 +++ b/services/core/java/com/android/server/wm/GameStateDispatcher.java
 @@ -17,10 +17,13 @@ package com.android.server.wm;
@@ -1199,7 +1088,7 @@ index 5108548730ee18771df3512d770f1807e73cb4fb..aafdbc1b07c49b141db2d4dcb4818a88
 +
  class GameStateDispatcher {
      private static final String TAG = "GameStateDispatcher";
-     private static final String GAME_SPACE_PACKAGE = "io.chaldeaprjkt.gamespace";
+     private static final String GAME_SPACE_PACKAGE = "com.crdroid.gamespace";
 @@ -40,6 +45,13 @@ class GameStateDispatcher {
      private static final String EXTRA_PACKAGE_NAME = "package_name";
      private static final String KEY_GAMING_MODE_ACTIVE = "ax_gaming_mode_active";
